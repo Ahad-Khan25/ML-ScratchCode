@@ -8,6 +8,7 @@ np.random.seed(42) #seed basically is a starting number used to initialize a ran
 
 # Input feature generation
 X = 2 * np.random.rand(100, 1) # 100 rows each with one feature. Values bw 0 and 1 multiplied by 2 now become values bw 0 and 2. Each row = one training sample
+# X = Input feature
 
 # True relationship. These are the true hidden parameters. We are pretending y = 4x + 3. But the model does not know this
 true_w = 4
@@ -15,6 +16,7 @@ true_b = 3
 
 # Adding noise. Mathematical form y = wx+b+e. e=epsilon. Here w=4,b=3,e~N(0,1) (gaussian noise). We are adding noise because real-world data is never perfect. Without noise model would learn perfectly and there would be no real world intuition
 y = true_w * X + true_b + np.random.randn(100, 1)
+# y = target value
 
 # Visualizing
 plt.scatter(X, y) #Plot data points
@@ -24,7 +26,7 @@ plt.ylabel("y")
 plt.show()
 
 # Step 3: Initializing parameters
-# Let's say we don't know 4 ad 3 so we start randomly
+# Let's say we don't know 4 ad 3 so we start randomly. These are our initial guesses.
 w = np.random.randn(1, 1)
 b = np.random.randn(1)
 
@@ -32,10 +34,10 @@ learning_rate = 0.01 # (η) This controls the step size. Mathematically w = w - 
 epochs = 1000 #epochs = how many times we update weights. One epoch = one full pass over dataset
 n = len(X) # number of samples. Used in 1/n. We divide by n to compute average error
 
-# Step 4: Defining loss function MSE=1/n(∑(y−y^)^2)
+# Step 4: Defining loss function MSE=1/n(∑(y−y^)^2). MSE = Mean Squared Error a loss function used in regression. It measures how far your models predictions are from the actual value.
 def compute_loss(X, y, w, b):
-    y_pred = X.dot(w) + b #y_pred means the predicted value of y i.e. what this model thinks the output should be.Formula:y^=Xw+b. Where X is matrix, w is weight and b is scalar. We are computing predictions. For each sample yi=wxi+b
-    loss = np.mean((y-y_pred)**2) #Mathematically: L=1/n(∑(yi−y^i)^2). Square avoids negative cancellation, penalizes large errors more and is smooth and differentiable
+    y_pred = X.dot(w) + b #Formula: Linear Regression Hypothesis Function.Purpose: Predict output from input.Where X=feature matrix w=weight b=bias y^=predicted output .y_pred means the predicted value of y i.e. what this model thinks the output should be.Formula:y^=Xw+b. Where X is matrix, w is weight and b is scalar. We are computing predictions. For each sample yi=wxi+b
+    loss = np.mean((y-y_pred)**2) #Formula:Mean squared error.Purpose: Objective function to minimize .Mathematically: L=1/n(∑(yi−y^i)^2). Square avoids negative cancellation, penalizes large errors more and is smooth and differentiable
 
 # Step 5: Deriving gradients
 # Gradients tell if we increase w slightly, how much does loss change? If gradient positive decrease w and if negative increase w.
@@ -43,11 +45,11 @@ def compute_loss(X, y, w, b):
 # Gradient w.r.t bias: ∂L/∂b=−2/n(∑ (y−y^))
 
 def compute_gradients(X, y, w, b):
-    y_pred = X.dot(w) + b
-    error = y-y_pred #error = y-y^ this tells how wrong are we?
+    y_pred = X.dot(w) + b #Prediction. Takes parameters X(input feature), w(weight(initial random value)), b(bias(initial random value)).It computes predictions for ALL samples at once. But only for the current weights w and the current bias b.
+    error = y-y_pred #Formula:Mean squared error loss.Purpose:Measure prediction difference per sample. Depends on original value y and predicted value y^(y_pred) .error = y-y^ this tells how wrong are we?.
 
-    dw = (-2/n) * X.T.dot(error) #Formula: ∂L/∂w=−2/n(X^T(y−y^)). Why X^T because X is (100*1) and error is (100*1). To multiply properly X^T(1*100).error(100*1). Result: (1*1) which is the same shape as w
-    db = (-2/n) * np.sum(error) #Formula: ∂L/∂b=−2/n(X^T(y−y^)). Sum because bias affects all predictions equally
+    dw = (-2/n) * X.T.dot(error) #Formula: Gradient of MSE(Weight Gradient).Purpose:Direction of steepest increase.dw=gradient of loss w.r.t weights db=gradients of loss w.r.t bias . Why X^T because X is (100*1) and error is (100*1). To multiply properly X^T(1*100).error(100*1). Result: (1*1) which is the same shape as w
+    db = (-2/n) * np.sum(error) #Formula: Bias gradient. Sum because bias affects all predictions equally. Here we are summing al the errors from all the individual computations. This is not a simple sum it is a weighted sum. sum(y-y^) = e1+e2+e2+...+en
 
     return dw,db
 
@@ -58,7 +60,8 @@ for epoch in range(epochs): #We are repeating weight updates
     dw, db = compute_gradients(X, y, w, b) #Compute direction of steepest increase
 
     # θ=θ−η∇L. Here θ = [w,b]. We are subtracting because gradient points uphill and we want downhill
-    w = w - learning_rate * dw
+    # Parameter update. Depends on w(weight(initial random)),learning rate, dw(weight gradient), db(bias gradient). The end result is an updated weight and bias
+    w = w - learning_rate * dw #Formula:Gradient descent optimization rule. Where n = learning rate
     b = b - learning_rate * db
 
     loss = compute_loss(X, y, w, b) #Track training progress
@@ -85,6 +88,28 @@ plt.show()
 def r2_score(y, y_pred):
     ss_res = np.sum((y - y_pred)**2) #residual sum of squares. SSres=∑(yi−y^i)^2. yi = actual value y^i(y hat i) = predicted value. This gives the sum of all residual leftovers. If we plot regression line each data point has a vertical distance to the line that vertical distance = residual. we square them and add them. small ss_res means line fits well and large ss_res means a bad fit.
     ss_tot = np.sum((y - np.mean(y))**2) #total variance in data. total sum of squares SStot=∑(yi−yˉi)^2. where yˉ = mea of all values. This measures how much data naturally varies from its mean. We predict every value as the mean y^ = yˉ
-    return 1 - (ss_res/ss_tot) #If model perfect R^2 = 1 if model useless R^2=0
+    return 1 - (ss_res/ss_tot) #Formula:Coefficient of Determination .If model perfect R^2 = 1 if model useless R^2=0
 
 print("R2 Score:", r2_score(y, y_pred))
+# XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+# Complete Flow Diagram
+# X, y
+# ↓
+# Initialize w, b
+# ↓
+# Compute y_pred = Xw + b
+# ↓
+# Compute error = y - y_pred
+# ↓
+# Compute gradients (dw, db)
+# ↓
+# Update (w, b)
+# ↓
+# Repeat loop
+# ↓
+# Final w*, b*
+# ↓
+# Compute final y_pred
+# ↓
+# Compute R²
+# XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
