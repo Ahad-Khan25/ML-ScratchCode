@@ -1,0 +1,90 @@
+# Step 1: Environment Setup pip install numpy matplotlib
+
+# Step 2: Generating Dataset
+import numpy as np #For numerical linear algebra. ML = vectors+matrices NumPy handles dot product, matrix multiplication, vectorized operations
+import matplotlib.pyplot as plt #For visualization
+
+np.random.seed(42) #seed basically is a starting number used to initialize a random number generator.Computer cannot generate random sequence without special hardware rather it used Pseudo-Random Number Generator so if you start from the same initial value you get the exact same sequence of random numbers.This line fixes randomness. Random numbers are used later. If you don't fix seed: Every run gives different dataset. Hard to debug. Think of it as locking the randomness
+
+# Input feature generation
+X = 2 * np.random.rand(100, 1) # 100 rows each with one feature. Values bw 0 and 1 multiplied by 2 now become values bw 0 and 2. Each row = one training sample
+
+# True relationship. These are the true hidden parameters. We are pretending y = 4x + 3. But the model does not know this
+true_w = 4
+true_b = 3
+
+# Adding noise. Mathematical form y = wx+b+e. e=epsilon. Here w=4,b=3,e~N(0,1) (gaussian noise). We are adding noise because real-world data is never perfect. Without noise model would learn perfectly and there would be no real world intuition
+y = true_w * X + true_b + np.random.randn(100, 1)
+
+# Visualizing
+plt.scatter(X, y) #Plot data points
+plt.title("Synthetic Dataset")
+plt.xlabel("X")
+plt.ylabel("y")
+plt.show()
+
+# Step 3: Initializing parameters
+# Let's say we don't know 4 ad 3 so we start randomly
+w = np.random.randn(1, 1)
+b = np.random.randn(1)
+
+learning_rate = 0.01 # (η) This controls the step size. Mathematically w = w - n∇L. If too large it diverges if too small learning becomes very slow
+epochs = 1000 #epochs = how many times we update weights. One epoch = one full pass over dataset
+n = len(X) # number of samples. Used in 1/n. We divide by n to compute average error
+
+# Step 4: Defining loss function MSE=1/n(∑(y−y^)^2)
+def compute_loss(X, y, w, b):
+    y_pred = X.dot(w) + b #y_pred means the predicted value of y i.e. what this model thinks the output should be.Formula:y^=Xw+b. Where X is matrix, w is weight and b is scalar. We are computing predictions. For each sample yi=wxi+b
+    loss = np.mean((y-y_pred)**2) #Mathematically: L=1/n(∑(yi−y^i)^2). Square avoids negative cancellation, penalizes large errors more and is smooth and differentiable
+
+# Step 5: Deriving gradients
+# Gradients tell if we increase w slightly, how much does loss change? If gradient positive decrease w and if negative increase w.
+# Gradient w.r.t weights: ∂L/∂w=−2/n(X^T (y−y^))
+# Gradient w.r.t bias: ∂L/∂b=−2/n(∑ (y−y^))
+
+def compute_gradients(X, y, w, b):
+    y_pred = X.dot(w) + b
+    error = y-y_pred #error = y-y^ this tells how wrong are we?
+
+    dw = (-2/n) * X.T.dot(error) #Formula: ∂L/∂w=−2/n(X^T(y−y^)). Why X^T because X is (100*1) and error is (100*1). To multiply properly X^T(1*100).error(100*1). Result: (1*1) which is the same shape as w
+    db = (-2/n) * np.sum(error) #Formula: ∂L/∂b=−2/n(X^T(y−y^)). Sum because bias affects all predictions equally
+
+    return dw,db
+
+# Step 6: Training Loop (Gradient Descent)
+losses = []
+
+for epoch in range(epochs): #We are repeating weight updates
+    dw, db = compute_gradients(X, y, w, b) #Compute direction of steepest increase
+
+    # θ=θ−η∇L. Here θ = [w,b]. We are subtracting because gradient points uphill and we want downhill
+    w = w - learning_rate * dw
+    b = b - learning_rate * db
+
+    loss = compute_loss(X, y, w, b) #Track training progress
+    losses.append(loss)
+
+    if epoch % 100 == 0:
+        print(f"Epoch {epoch}, Loss {loss}")
+
+# Step 7: Visualize training
+plt.plot(losses)
+plt.title("Loss Curve")
+plt.xlabel("Epoch")
+plt.ylabel("MSE")
+plt.show()
+
+# Regression Line
+y_pred = X.dot(w) + b
+plt.scatter(X, y)
+plt.plot(X, y_pred, color='red')
+plt.title("Linear Regression Fit")
+plt.show()
+
+# Step 8: Evaluate Model R^2=1 − SSres/SStot
+def r2_score(y, y_pred):
+    ss_res = np.sum((y - y_pred)**2) #residual sum of squares. SSres=∑(yi−y^i)^2. yi = actual value y^i(y hat i) = predicted value. This gives the sum of all residual leftovers. If we plot regression line each data point has a vertical distance to the line that vertical distance = residual. we square them and add them. small ss_res means line fits well and large ss_res means a bad fit.
+    ss_tot = np.sum((y - np.mean(y))**2) #total variance in data. total sum of squares SStot=∑(yi−yˉi)^2. where yˉ = mea of all values. This measures how much data naturally varies from its mean. We predict every value as the mean y^ = yˉ
+    return 1 - (ss_res/ss_tot) #If model perfect R^2 = 1 if model useless R^2=0
+
+print("R2 Score:", r2_score(y, y_pred))
