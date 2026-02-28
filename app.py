@@ -144,20 +144,16 @@ class LinearRegressionScratch:
 
         np.random.seed(self.random_state)
 
-    # ---------------------------
     # Standardization
     # To standardize means to reshape data so that it has mean=0 and standard deviation=1. In simple terms we scale data so everything in centered and comparable. We do this because different features have different ranges like age ranges from 1-100 salary ranges from 20000-100000 so the model will think salary is more important because of bigger numbers if we dont standardize.
     # Formula for each value: z = (x-μ)/σ. Where x = original value, μ=mean and σ=standard deviation and z=standardized value.
-    # ---------------------------
     def _standardize(self, X, fit=True): #fit=True controls whether the function should compute and store mean and std or just use already stored values. We use fit=True during training phase so that it computes mean and std from the dataset and during testing we use fit=False so that it uses already computed mean and std during the training phase
         if fit:
             self.mean_ = np.mean(X, axis=0)
             self.std_ = np.std(X, axis=0)
         return (X - self.mean_) / (self.std_ + 1e-8)
 
-    # ---------------------------
     # Train/Test Split
-    # ---------------------------
     def _train_test_split(self, X, y, test_size=0.2):
         n = X.shape[0] #.shape is a numpy attribute that returns the dimensions of the matrix as a tuple. Like if X were a matrix with 100 rows and 3 features per row then .shape would return (100,3). [0] X.shape returns a tuple like (rows,columns) so at index [0] we have rows and at index [1] we have columns. so n here is the number of samples. simply put n is the number of data points we have
         indices = np.random.permutation(n) #Creates random shuffle of data and avoids ordering bias.
@@ -168,16 +164,12 @@ class LinearRegressionScratch:
 
         return X[train_idx], X[test_idx], y[train_idx], y[test_idx]
 
-    # ---------------------------
     # Initialize Parameters
-    # ---------------------------
     def _initialize(self, n_features): #Initializes the weight and bias parameters
         self.w = np.random.randn(n_features, 1) #We randomize weights so that all neurons dont learn the same thing. n_features is the number of input features and 1 because we are predicting a single output so shape of w becomes (n_features,1)
         self.b = np.zeros((1,))
 
-    # ---------------------------
     # Compute Loss (MSE + L2)
-    # ---------------------------
     def _compute_loss(self, X, y): #Computes loss and does L2 Regularization
         n = X.shape[0]
         y_pred = X.dot(self.w) + self.b
@@ -187,9 +179,7 @@ class LinearRegressionScratch:
 
         return mse + l2_term
 
-    # ---------------------------
     # Fit Model
-    # ---------------------------
     def fit(self, X, y):
 
         X_train, X_test, y_train, y_test = self._train_test_split(X, y)
@@ -239,52 +229,133 @@ class LinearRegressionScratch:
         self.X_test_ = X_test
         self.y_test_ = y_test
 
-    # ---------------------------
     # Predict
-    # ---------------------------
     def predict(self, X):
         X = (X - self.mean_) / (self.std_ + 1e-8)
         return X.dot(self.w) + self.b
 
-    # ---------------------------
     # Score (R²)
-    # ---------------------------
     def score(self):
         y_pred = self.X_test_.dot(self.w) + self.b
         ss_res = np.sum((self.y_test_ - y_pred) ** 2)
         ss_tot = np.sum((self.y_test_ - np.mean(self.y_test_)) ** 2)
         return 1 - ss_res / ss_tot
 
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# -----------------------------------------
+# MAIN PIPELINE
+# -----------------------------------------
 if __name__ == "__main__":
 
-    np.random.seed(0)
+    # 1. Loading the Dataset
+    data = pd.read_csv("house_prices.csv")
 
-    X = 2 * np.random.rand(500, 1)
-    true_w = 4
-    true_b = 3
-    noise = np.random.randn(500, 1)
+    print("First 5 rows:")
+    print(data.head())
 
-    y = true_w * X + true_b + noise
+    # 2. Handle Missing Values
+    # data = data.dropna()  # simple approach
+    # Alternatively:
+    data.fillna(data.mean(), inplace=True) #This fills missing values with the mean of available values.
 
+    # 3. Separate Features & Target
+    target_column = "MEDV"   # In my dataset MEDV = Median Home Value (Unit: 1000$)
+
+    X = data.drop(target_column, axis=1)
+    y = data[target_column].values.reshape(-1, 1)
+
+    # 4. Encode Categorical Columns
+    X = pd.get_dummies(X, drop_first=True)
+
+    # Convert to numpy
+    X = X.values
+
+    print("\nFeature shape:", X.shape)
+    print("Target shape:", y.shape)
+
+    # 5. Create Model
     model = LinearRegressionScratch(
-        learning_rate=0.05,
-        epochs=1000,
+        learning_rate=0.01,
+        epochs=3000,
         batch_size=32,
-        l2_lambda=0.01,
+        l2_lambda=0.1,
         decay=0.001,
+        early_stopping=True,
+        tolerance=1e-6,
         verbose=True
     )
 
+    # 6. Train Model
     model.fit(X, y)
 
-    print("\nLearned weight:", model.w)
-    print("Learned bias:", model.b)
+    # 7. Evaluate Model
+    r2 = model.score()
+    print("\nR² Score on Test Set:", r2)
 
-    print("R² Score:", model.score())
+    print("\nLearned Weights Shape:", model.w.shape)
+    print("Learned Bias:", model.b)
 
-    X_new = np.array([[1.5], [3.0], [5.0]])
-    print("\nPredictions:")
-    print(model.predict(X_new))
+    # 8. Plot Loss Curve
+    plt.figure()
+    plt.plot(model.loss_history_)
+    plt.title("Training Loss Curve")
+    plt.xlabel("Epochs")
+    plt.ylabel("Loss")
+    plt.show()
+
+    # 9. Plot Actual vs Predicted
+    y_pred_test = model.X_test_.dot(model.w) + model.b
+
+    plt.figure()
+    plt.scatter(model.y_test_, y_pred_test)
+    plt.xlabel("Actual Prices")
+    plt.ylabel("Predicted Prices")
+    plt.title("Actual vs Predicted House Prices")
+    plt.show()
+
+    # 10. Predict New House
+    # IMPORTANT:
+    # This must match number/order of training features
+    # Example dummy values:
+
+    example_house = X[:5]  # using first house just for demo
+    predicted_price = model.predict(example_house)
+
+    print("\nExample Prediction:")
+    print("Predicted Price:", predicted_price)
+
+# if __name__ == "__main__":
+#
+#     np.random.seed(0)
+#
+#     X = 2 * np.random.rand(500, 1)
+#     true_w = 4
+#     true_b = 3
+#     noise = np.random.randn(500, 1)
+#
+#     y = true_w * X + true_b + noise
+#
+#     model = LinearRegressionScratch(
+#         learning_rate=0.05,
+#         epochs=1000,
+#         batch_size=32,
+#         l2_lambda=0.01,
+#         decay=0.001,
+#         verbose=True
+#     )
+#
+#     model.fit(X, y)
+#
+#     print("\nLearned weight:", model.w)
+#     print("Learned bias:", model.b)
+#
+#     print("R² Score:", model.score())
+#
+#     X_new = np.array([[1.5], [3.0], [5.0]])
+#     print("\nPredictions:")
+#     print(model.predict(X_new))
 
 # Flow of the entire engine
 # User calls fit()
